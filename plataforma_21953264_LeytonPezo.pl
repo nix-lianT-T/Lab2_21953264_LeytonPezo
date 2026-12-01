@@ -14,8 +14,11 @@
     set_historial_plataforma/3,
     agregarHistorial/3
     ]).
+:- use_module('Codigo-Base_21953264_LeytonPezo').
+:- use_module('herramienta_21953264_LeytonPezo').
 :- use_module('agente_21953264_LeytonPezo').
 :- use_module('tarea_21953264_LeytonPezo').
+
 
 
 
@@ -186,3 +189,140 @@ agregarHistorial(Plataforma, Evento, PlataformaNueva) :-
     get_historial_plataforma(Plataforma, Historial),
     append(Historial, [Evento], NuevoHistorial),
     set_historial_plataforma(Plataforma, NuevoHistorial, PlataformaNueva).
+
+
+
+/*FUNCIONES PRINCIPALES RF05 RF17*/
+
+
+/* RF06 vincularAgentes */
+
+
+/* funciones Auxiliares */
+
+%Cabecera: buscarAgente(Agentes, Id, Agente)/3
+%Descripcion: busca un agente por su id en una lista de agentes
+%Dom: Agentes (lista de agente) X Id (int)
+%Rec: Agente (agente)
+%Estrategia: recursion natural.
+buscarAgente([Agente | Resto], Id, Encontrado) :-
+    get_id_agente(Agente, IdAgente),
+    ( IdAgente =:= Id
+    -> Encontrado = Agente
+    ;  buscarAgente(Resto, Id, Encontrado)
+    ).
+
+%Cabecera: vinculoValido(Supervisor, Subordinado)/2
+%Descripcion: verifica que el supervisor pueda supervisar al subordinado
+%Dom: Supervisor (agente) X Subordinado (agente)
+%Rec: booleano
+%Estrategia: no aplica
+vinculoValido(Supervisor, Subordinado) :-
+    get_rol_agente(Supervisor, orquestador),
+    \+ get_rol_agente(Subordinado, orquestador), % \+ = "no"
+    get_supervisor_agente(Subordinado, []).
+
+%Cabecera: agregarSubordinado(Supervisor, IdSubordinado, NuevoSupervisor)/3
+%Descripcion: agrega el id del subordinado al final de la lista de subordinados
+%Dom: Supervisor (agente) X IdSubordinado (int)
+%Rec: NuevoSupervisor (agente)
+%Estrategia: no aplica
+agregarSubordinado(Supervisor, IdSubordinado, NuevoSupervisor) :-
+    get_subordinados_agente(Supervisor, Subordinados),
+    append(Subordinados, [IdSubordinado], NuevosSubordinados),
+    set_subordinados_agente(Supervisor, NuevosSubordinados, NuevoSupervisor).
+
+%Cabecera: reemplazarAgente(Agentes, Nuevo, AgentesNuevos)/3
+%Descripcion: cambia el agente que tiene el mismo id que Nuevo
+%Dom: Agentes (lista de agente) X Nuevo (agente)
+%Rec: AgentesNuevos (lista de agente)
+%Estrategia: recursion natural.
+reemplazarAgente([], _, []).
+reemplazarAgente([Agente | Resto], Nuevo, [Salida | RestoNuevo]) :-
+    get_id_agente(Agente, Id),
+    get_id_agente(Nuevo, IdNuevo),
+    ( Id =:= IdNuevo -> Salida = Nuevo ; Salida = Agente ),
+    reemplazarAgente(Resto, Nuevo, RestoNuevo).
+
+%Cabecera: armarEvento(Plataforma, Supervisor, Subordinado, Evento)/4
+%Descripcion: arma el string "ciclo N: A supervisa a B"
+%Dom: Plataforma (plataforma) X Supervisor (agente) X Subordinado (agente)
+%Rec: Evento (string)
+%Estrategia: no aplica
+armarEvento(Plataforma, Supervisor, Subordinado, Evento) :-
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    get_nombre_agente(Supervisor, NombreSup),
+    get_nombre_agente(Subordinado, NombreSub),
+    format(string(Evento), "ciclo ~w: ~w supervisa a ~w", [Ciclo, NombreSup, NombreSub]).
+
+%Cabecera: vincularAgentes(Plataforma, IdSupervisor, IdSubordinado, PlataformaSalida)/4
+%Descripcion: el supervisor pasa a supervisar al subordinado
+%Dom: Plataforma (plataforma) X IdSupervisor (int) X IdSubordinado (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+vincularAgentes(Plataforma, IdSupervisor, IdSubordinado, PlataformaSalida) :-
+    get_agentes_plataforma(Plataforma, Agentes),
+    buscarAgente(Agentes, IdSupervisor, Supervisor), % si no existe, falla
+    buscarAgente(Agentes, IdSubordinado, Subordinado),
+    vinculoValido(Supervisor, Subordinado),
+    agregarSubordinado(Supervisor, IdSubordinado, NuevoSupervisor),
+    set_supervisor_agente(Subordinado, IdSupervisor, NuevoSubordinado),
+    reemplazarAgente(Agentes, NuevoSupervisor, Agentes1),
+    reemplazarAgente(Agentes1, NuevoSubordinado, Agentes2),
+    set_agentes_plataforma(Plataforma, Agentes2, Plataforma1),
+    armarEvento(Plataforma, Supervisor, Subordinado, Evento),
+    agregarHistorial(Plataforma1, Evento, PlataformaSalida).
+
+
+
+
+
+
+/* RF07 encolarTarea */
+/* funciones Auxiliares */
+
+
+
+%Cabecera: buscarEnCola(Cola, IdTarea, Tarea)/3
+%Descripcion: busca una tarea por su id en una lista de tareas
+%Dom: Cola (lista de tarea) X IdTarea (int)
+%Rec: Tarea (tarea)
+%Estrategia: recursion natural.
+buscarEnCola([Tarea | Resto], IdTarea, Encontrada) :-
+    get_id_tarea(Tarea, Id),
+    ( Id =:= IdTarea
+    -> Encontrada = Tarea
+    ;  buscarEnCola(Resto, IdTarea, Encontrada)
+    ).
+
+%Cabecera: buscarTarea(Plataforma, IdTarea, Tarea)/3
+%Descripcion: busca una tarea por su id en la cola de la plataforma
+%Dom: Plataforma (plataforma) X IdTarea (int)
+%Rec: Tarea (tarea)
+%Estrategia: no aplica
+buscarTarea(Plataforma, IdTarea, Tarea) :-
+    get_cola_plataforma(Plataforma, Cola),
+    buscarEnCola(Cola, IdTarea, Tarea).
+
+%Cabecera: noExisteId(Cola, Id)/2
+%Descripcion: verifica que ninguna tarea de la cola tenga ese id
+%Dom: Cola (lista de tarea) X Id (int)
+%Rec: booleano
+%Estrategia: recursion natural, porque no lleva acumulador
+noExisteId([], _).
+noExisteId([Tarea | Resto], Id) :-
+    get_id_tarea(Tarea, IdTarea),
+    IdTarea =\= Id,
+    noExisteId(Resto, Id).
+
+%Cabecera: encolarTarea(Plataforma, Tarea, PlataformaSalida)/3
+%Descripcion: inserta la tarea en la cola segun su prioridad
+%Dom: Plataforma (plataforma) X Tarea (tarea)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+encolarTarea(Plataforma, Tarea, PlataformaSalida) :-
+    get_id_tarea(Tarea, Id),
+    get_cola_plataforma(Plataforma, Cola),
+    noExisteId(Cola, Id),
+    insertarEnCola(Cola, Tarea, ColaNueva),
+    set_cola_plataforma(Plataforma, ColaNueva, PlataformaSalida).
