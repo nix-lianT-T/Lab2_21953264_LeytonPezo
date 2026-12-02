@@ -326,3 +326,56 @@ encolarTarea(Plataforma, Tarea, PlataformaSalida) :-
     noExisteId(Cola, Id),
     insertarEnCola(Cola, Tarea, ColaNueva),
     set_cola_plataforma(Plataforma, ColaNueva, PlataformaSalida).
+
+
+
+
+
+
+
+
+
+/* RF08 agentesPorRol */
+
+/* Funciones Auxiliares  */
+%Cabecera: agenteDisponible(Agente)/1
+%Descripcion: verifica que el agente este disponible y tenga tokens
+%Dom: Agente (agente)
+%Rec: booleano
+%Estrategia: no aplica
+agenteDisponible(Agente) :-
+    get_tokens_agente(Agente, Tokens),
+    Tokens > 0,
+    get_estado_agente(Agente, disponible).
+
+
+%Cabecera: delRol(Rol, Agente)/2
+%Descripcion: verifica que el agente tenga ese rol
+%Dom: Rol (atomo de roles) X Agente (agente)
+%Rec: booleano
+%Estrategia: no aplica
+delRol(Rol, Agente) :-
+    get_rol_agente(Agente, Rol).
+
+%Cabecera: esGenerico(Agente)/1
+%Descripcion: verifica que el agente sea generico
+%Dom: Agente (agente)
+%Rec: booleano
+%Estrategia: no aplica
+esGenerico(Agente) :-
+    get_rol_agente(Agente, generico).
+
+%Cabecera: agentesPorRol(Plataforma, Rol, Agentes)/3
+%Descripcion: entrega los candidatos: primero los disponibles del rol y despues los genericos disponibles
+%Dom: Plataforma (plataforma) X Rol (atomo de roles)
+%Rec: Agentes (lista de agente)
+%Estrategia: orden superior, porque cada grupo se selecciona con include
+agentesPorRol(Plataforma, Rol, Agentes) :-
+    get_agentes_plataforma(Plataforma, TodosLosAgentes),
+    include(agenteDisponible, TodosLosAgentes, Disponibles), 
+    include(delRol(Rol), Disponibles, DelRol),
+    include(esGenerico, Disponibles, Genericos),
+    ( Rol == generico
+    -> Agentes = Genericos % si el rol es generico, el grupo se repetiria
+    ;  append(DelRol, Genericos, Agentes)
+    ).
