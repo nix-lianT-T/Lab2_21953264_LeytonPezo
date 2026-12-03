@@ -17,7 +17,9 @@
     set_estado_agente/3,
     set_memoria_agente/3,
     set_supervisor_agente/3,
-    set_subordinados_agente/3
+    set_subordinados_agente/3,
+    agenteDisponible/1
+
     ]).
 :- use_module('Codigo-Base_21953264_LeytonPezo').
 :- use_module('herramienta_21953264_LeytonPezo').
@@ -192,3 +194,18 @@ set_supervisor_agente([Id, N, R, H, TI, T, V, E, M, _, Sub], NuevoSupervisor,
 %Estrategia: no aplica
 set_subordinados_agente([Id, N, R, H, TI, T, V, E, M, S, _], NuevosSubordinados,
                         [Id, N, R, H, TI, T, V, E, M, S, NuevosSubordinados]).
+
+
+/* Auxiliares */
+
+%Cabecera: agenteDisponible(Agente)/1
+%Descripcion: verifica que el agente este disponible y tenga tokens
+%Dom: Agente (agente)
+%Rec: booleano
+%Estrategia: no aplica
+agenteDisponible(Agente) :-
+    get_tokens_agente(Agente, Tokens),
+    Tokens > 0,
+    get_estado_agente(Agente, disponible).
+
+

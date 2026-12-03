@@ -1,6 +1,11 @@
 :- module('plataforma_21953264_LeytonPezo',
     [
     plataforma/5,
+    vincularAgentes/4,
+    encolarTarea/3,
+    buscarTarea/3,
+    agentesPorRol/3,
+    planificarTarea/4,
     is_plataforma/1,
     get_agentes_plataforma/2,
     get_cola_plataforma/2,
@@ -20,11 +25,8 @@
 :- use_module('tarea_21953264_LeytonPezo').
 
 
-
-
 /*TDA Plataforma*/
 /*
-
 Agentes(lista de agente) -> agentes
 Cola(lista de tarea) -> tareas ordenadas por prioridad
 Ciclo(int >= 0) -> ciclo actual, parte en 0
@@ -32,7 +34,6 @@ MaxCiclos(int > 0) -> maximo de ciclos
 Seed(int > 0) -> semilla del generador de calidad
 Historial(lista de string) -> eventos, del mas antiguo al mas reciente
 */
-
 
 
 /* Constructor Plataforma */
@@ -49,7 +50,7 @@ plataforma(Agentes, Tareas, MaxCiclos, Seed,
 /* Auxiliares del constructor */
 
 %Cabecera: encolarTodas(ColaAcum, Tareas, Cola)/3
-%Descripcion: encola las tareas, en el orden de la lista
+%Descripcion: encola las tareas una a una, en el orden de la lista
 %Dom: ColaAcum (lista de tarea) X Tareas (lista de tarea)
 %Rec: Cola (lista de tarea)
 %Estrategia: recursion de cola
@@ -59,7 +60,7 @@ encolarTodas(ColaAcum, [Tarea | Resto], Cola) :-
     encolarTodas(ColaNueva, Resto, Cola).
 
 %Cabecera: insertarEnCola(Cola, Tarea, ColaNueva)/3
-%Descripcion: pone la tarea en la cola, manteniendo el orden por prioridad
+%Descripcion: pone la tarea en la cola, segun su prioridad
 %Dom: Cola (lista de tarea) X Tarea (tarea)
 %Rec: ColaNueva (lista de tarea)
 %Estrategia: recursion natural
@@ -68,23 +69,22 @@ insertarEnCola([Primera | Resto], Tarea, ColaNueva) :-
     get_prioridad_tarea(Primera, PrioPrimera),
     get_prioridad_tarea(Tarea, PrioTarea),
     ( PrioPrimera =< PrioTarea
-    -> ColaNueva = [Primera | Cola2],
+    -> ColaNueva = [Primera | Cola2], % la primera va antes
        insertarEnCola(Resto, Tarea, Cola2)
-    ;  ColaNueva = [Tarea, Primera | Resto]
+    ;  ColaNueva = [Tarea, Primera | Resto] % aqui queda la tarea
     ).
-
 
 
 /* Pertenencia */
 
 %Cabecera: is_plataforma(Termino)/1
-%Descripcion: verifica que un termino tiene la forma de una plataforma
+%Descripcion: verifica que el termino tiene la forma de una plataforma
 %Dom: Termino (termino)
 %Rec: booleano
 %Estrategia: no aplica
 is_plataforma([Agentes, Cola, Ciclo, MaxCiclos, Seed, Historial]) :-
     is_list(Agentes),
-    forall(member(A, Agentes), is_agente(A)), % forall = "para todo", member = "miembro"
+    forall(member(A, Agentes), is_agente(A)),
     is_list(Cola),
     forall(member(T, Cola), is_tarea(T)),
     integer(Ciclo), Ciclo >= 0,
@@ -92,8 +92,6 @@ is_plataforma([Agentes, Cola, Ciclo, MaxCiclos, Seed, Historial]) :-
     integer(Seed), Seed > 0,
     is_list(Historial),
     forall(member(E, Historial), string(E)).
-
-
 
 
 /* Selectores */
@@ -141,11 +139,10 @@ get_seed_plataforma([_, _, _, _, Seed, _], Seed).
 get_historial_plataforma([_, _, _, _, _, Historial], Historial).
 
 
-
 /* Modificadores */
 
 %Cabecera: set_agentes_plataforma(Plataforma, NuevosAgentes, PlataformaNueva)/3
-%Descripcion: Modifica la lista de agentes de una plataforma, devolviendo una copia
+%Descripcion: cambia la lista de agentes de una plataforma
 %Dom: Plataforma (plataforma) X NuevosAgentes (lista de agente)
 %Rec: PlataformaNueva (plataforma)
 %Estrategia: no aplica
@@ -153,7 +150,7 @@ set_agentes_plataforma([_, C, Ci, M, S, H], NuevosAgentes,
                        [NuevosAgentes, C, Ci, M, S, H]).
 
 %Cabecera: set_cola_plataforma(Plataforma, NuevaCola, PlataformaNueva)/3
-%Descripcion: Modifica la cola de tareas de una plataforma, devolviendo una copia
+%Descripcion: cambia la cola de tareas de una plataforma
 %Dom: Plataforma (plataforma) X NuevaCola (lista de tarea)
 %Rec: PlataformaNueva (plataforma)
 %Estrategia: no aplica
@@ -161,7 +158,7 @@ set_cola_plataforma([A, _, Ci, M, S, H], NuevaCola,
                     [A, NuevaCola, Ci, M, S, H]).
 
 %Cabecera: set_ciclo_plataforma(Plataforma, NuevoCiclo, PlataformaNueva)/3
-%Descripcion: Modifica el ciclo actual de una plataforma, devolviendo una copia
+%Descripcion: cambia el ciclo actual de una plataforma
 %Dom: Plataforma (plataforma) X NuevoCiclo (int)
 %Rec: PlataformaNueva (plataforma)
 %Estrategia: no aplica
@@ -169,13 +166,12 @@ set_ciclo_plataforma([A, C, _, M, S, H], NuevoCiclo,
                      [A, C, NuevoCiclo, M, S, H]).
 
 %Cabecera: set_historial_plataforma(Plataforma, NuevoHistorial, PlataformaNueva)/3
-%Descripcion: Modifica el historial de una plataforma, devolviendo una copia
+%Descripcion: cambia el historial de una plataforma
 %Dom: Plataforma (plataforma) X NuevoHistorial (lista de string)
 %Rec: PlataformaNueva (plataforma)
 %Estrategia: no aplica
 set_historial_plataforma([A, C, Ci, M, S, _], NuevoHistorial,
                          [A, C, Ci, M, S, NuevoHistorial]).
-
 
 
 /* Auxiliar del historial */
@@ -192,19 +188,34 @@ agregarHistorial(Plataforma, Evento, PlataformaNueva) :-
 
 
 
-/*FUNCIONES PRINCIPALES RF05 RF17*/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 /* RF06 vincularAgentes */
 
-
-/* funciones Auxiliares */
+/* Funciones auxiliares */
 
 %Cabecera: buscarAgente(Agentes, Id, Agente)/3
-%Descripcion: busca un agente por su id en una lista de agentes
+%Descripcion: busca un agente por su id
 %Dom: Agentes (lista de agente) X Id (int)
 %Rec: Agente (agente)
-%Estrategia: recursion natural.
+%Estrategia: recursion natural
 buscarAgente([Agente | Resto], Id, Encontrado) :-
     get_id_agente(Agente, IdAgente),
     ( IdAgente =:= Id
@@ -219,7 +230,7 @@ buscarAgente([Agente | Resto], Id, Encontrado) :-
 %Estrategia: no aplica
 vinculoValido(Supervisor, Subordinado) :-
     get_rol_agente(Supervisor, orquestador),
-    \+ get_rol_agente(Subordinado, orquestador), % \+ = "no"
+    \+ get_rol_agente(Subordinado, orquestador),
     get_supervisor_agente(Subordinado, []).
 
 %Cabecera: agregarSubordinado(Supervisor, IdSubordinado, NuevoSupervisor)/3
@@ -236,7 +247,7 @@ agregarSubordinado(Supervisor, IdSubordinado, NuevoSupervisor) :-
 %Descripcion: cambia el agente que tiene el mismo id que Nuevo
 %Dom: Agentes (lista de agente) X Nuevo (agente)
 %Rec: AgentesNuevos (lista de agente)
-%Estrategia: recursion natural.
+%Estrategia: recursion natural
 reemplazarAgente([], _, []).
 reemplazarAgente([Agente | Resto], Nuevo, [Salida | RestoNuevo]) :-
     get_id_agente(Agente, Id),
@@ -245,7 +256,7 @@ reemplazarAgente([Agente | Resto], Nuevo, [Salida | RestoNuevo]) :-
     reemplazarAgente(Resto, Nuevo, RestoNuevo).
 
 %Cabecera: armarEvento(Plataforma, Supervisor, Subordinado, Evento)/4
-%Descripcion: arma el string "ciclo N: A supervisa a B"
+%Descripcion: arma el evento "ciclo N: A supervisa a B"
 %Dom: Plataforma (plataforma) X Supervisor (agente) X Subordinado (agente)
 %Rec: Evento (string)
 %Estrategia: no aplica
@@ -278,16 +289,16 @@ vincularAgentes(Plataforma, IdSupervisor, IdSubordinado, PlataformaSalida) :-
 
 
 
+
 /* RF07 encolarTarea */
-/* funciones Auxiliares */
 
-
+/* Funciones auxiliares */
 
 %Cabecera: buscarEnCola(Cola, IdTarea, Tarea)/3
 %Descripcion: busca una tarea por su id en una lista de tareas
 %Dom: Cola (lista de tarea) X IdTarea (int)
 %Rec: Tarea (tarea)
-%Estrategia: recursion natural.
+%Estrategia: recursion natural
 buscarEnCola([Tarea | Resto], IdTarea, Encontrada) :-
     get_id_tarea(Tarea, Id),
     ( Id =:= IdTarea
@@ -308,7 +319,7 @@ buscarTarea(Plataforma, IdTarea, Tarea) :-
 %Descripcion: verifica que ninguna tarea de la cola tenga ese id
 %Dom: Cola (lista de tarea) X Id (int)
 %Rec: booleano
-%Estrategia: recursion natural, porque no lleva acumulador
+%Estrategia: recursion natural
 noExisteId([], _).
 noExisteId([Tarea | Resto], Id) :-
     get_id_tarea(Tarea, IdTarea),
@@ -316,14 +327,14 @@ noExisteId([Tarea | Resto], Id) :-
     noExisteId(Resto, Id).
 
 %Cabecera: encolarTarea(Plataforma, Tarea, PlataformaSalida)/3
-%Descripcion: inserta la tarea en la cola segun su prioridad
+%Descripcion: inserta la tarea en la cola, segun su prioridad
 %Dom: Plataforma (plataforma) X Tarea (tarea)
 %Rec: PlataformaSalida (plataforma)
 %Estrategia: no aplica
 encolarTarea(Plataforma, Tarea, PlataformaSalida) :-
     get_id_tarea(Tarea, Id),
     get_cola_plataforma(Plataforma, Cola),
-    noExisteId(Cola, Id),
+    noExisteId(Cola, Id), % si el id ya existe, falla
     insertarEnCola(Cola, Tarea, ColaNueva),
     set_cola_plataforma(Plataforma, ColaNueva, PlataformaSalida).
 
@@ -333,21 +344,9 @@ encolarTarea(Plataforma, Tarea, PlataformaSalida) :-
 
 
 
-
-
 /* RF08 agentesPorRol */
 
-/* Funciones Auxiliares  */
-%Cabecera: agenteDisponible(Agente)/1
-%Descripcion: verifica que el agente este disponible y tenga tokens
-%Dom: Agente (agente)
-%Rec: booleano
-%Estrategia: no aplica
-agenteDisponible(Agente) :-
-    get_tokens_agente(Agente, Tokens),
-    Tokens > 0,
-    get_estado_agente(Agente, disponible).
-
+/* Funciones auxiliares */
 
 %Cabecera: delRol(Rol, Agente)/2
 %Descripcion: verifica que el agente tenga ese rol
@@ -366,16 +365,94 @@ esGenerico(Agente) :-
     get_rol_agente(Agente, generico).
 
 %Cabecera: agentesPorRol(Plataforma, Rol, Agentes)/3
-%Descripcion: entrega los candidatos: primero los disponibles del rol y despues los genericos disponibles
+%Descripcion: entrega los agentes disponibles del rol y despues los genericos disponibles
 %Dom: Plataforma (plataforma) X Rol (atomo de roles)
 %Rec: Agentes (lista de agente)
-%Estrategia: orden superior, porque cada grupo se selecciona con include
+%Estrategia: orden superior
 agentesPorRol(Plataforma, Rol, Agentes) :-
     get_agentes_plataforma(Plataforma, TodosLosAgentes),
-    include(agenteDisponible, TodosLosAgentes, Disponibles), 
+    include(agenteDisponible, TodosLosAgentes, Disponibles),
     include(delRol(Rol), Disponibles, DelRol),
     include(esGenerico, Disponibles, Genericos),
     ( Rol == generico
-    -> Agentes = Genericos % si el rol es generico, el grupo se repetiria
+    -> Agentes = Genericos % asi no se repiten
     ;  append(DelRol, Genericos, Agentes)
     ).
+
+
+
+
+
+
+
+/* RF09 planificarTarea */
+
+/* Funciones auxiliares */
+
+%Cabecera: crearSubtareas(Tarea, N, I, Restante, Subtareas)/5
+%Descripcion: crea las N subtareas de una tarea, repartiendo la complejidad
+%Dom: Tarea (tarea) X N (int) X I (int) X Restante (int)
+%Rec: Subtareas (lista de tarea)
+%Estrategia: recursion natural
+crearSubtareas(Tarea, N, I, Restante, Subtareas) :-
+    ( I > N
+    -> Subtareas = [] % ya estan todas
+    ;  Faltan is N - I + 1,
+       ComplejidadI is (Restante + Faltan - 1) // Faltan, % redondea hacia arriba
+       get_id_tarea(Tarea, Id),
+       IdSub is Id * 10 + I,
+       get_descripcion_tarea(Tarea, Descripcion),
+       format(string(DescSub), "~w (parte ~w de ~w)", [Descripcion, I, N]),
+       get_rol_tarea(Tarea, Rol),
+       get_herramienta_tarea(Tarea, Herramienta),
+       get_datos_tarea(Tarea, Datos),
+       get_prioridad_tarea(Tarea, Prioridad),
+       tarea(IdSub, DescSub, Rol, Herramienta, Datos, ComplejidadI, Prioridad, Sub),
+       Restante2 is Restante - ComplejidadI,
+       I2 is I + 1,
+       Subtareas = [Sub | Resto],
+       crearSubtareas(Tarea, N, I2, Restante2, Resto)
+    ).
+
+%Cabecera: ningunaExiste(Cola, Subtareas)/2
+%Descripcion: verifica que ninguna subtarea tenga un id que ya esta en la cola
+%Dom: Cola (lista de tarea) X Subtareas (lista de tarea)
+%Rec: booleano
+%Estrategia: recursion natural
+ningunaExiste(_, []).
+ningunaExiste(Cola, [Sub | Resto]) :-
+    get_id_tarea(Sub, Id),
+    noExisteId(Cola, Id),
+    ningunaExiste(Cola, Resto).
+
+%Cabecera: encolarSubtareas(Plataforma, Subtareas, PlataformaSalida)/3
+%Descripcion: encola las subtareas una a una, en orden
+%Dom: Plataforma (plataforma) X Subtareas (lista de tarea)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: recursion de cola
+encolarSubtareas(Plataforma, [], Plataforma).
+encolarSubtareas(Plataforma, [Sub | Resto], PlataformaSalida) :-
+    encolarTarea(Plataforma, Sub, Plataforma1),
+    encolarSubtareas(Plataforma1, Resto, PlataformaSalida).
+
+%Cabecera: planificarTarea(Plataforma, IdTarea, Partes, PlataformaSalida)/4
+%Descripcion: parte una tarea pendiente en subtareas y las encola
+%Dom: Plataforma (plataforma) X IdTarea (int) X Partes (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+planificarTarea(Plataforma, IdTarea, Partes, PlataformaSalida) :-
+    buscarTarea(Plataforma, IdTarea, Tarea), % si no existe, falla
+    get_estado_tarea(Tarea, pendiente),
+    Partes >= 2,
+    get_complejidad_tarea(Tarea, Complejidad),
+    Complejidad >= Partes,
+    crearSubtareas(Tarea, Partes, 1, Complejidad, Subtareas),
+    get_cola_plataforma(Plataforma, Cola),
+    ningunaExiste(Cola, Subtareas), % si algun id ya existe, falla
+    quitarTarea(Cola, IdTarea, ColaSin),
+    set_cola_plataforma(Plataforma, ColaSin, Plataforma1),
+    encolarSubtareas(Plataforma1, Subtareas, Plataforma2),
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    format(string(Evento), "ciclo ~w: tarea ~w planificada en ~w subtareas", [Ciclo, IdTarea, Partes]),
+    agregarHistorial(Plataforma2, Evento, PlataformaSalida).
+
