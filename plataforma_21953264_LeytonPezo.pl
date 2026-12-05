@@ -456,3 +456,117 @@ planificarTarea(Plataforma, IdTarea, Partes, PlataformaSalida) :-
     format(string(Evento), "ciclo ~w: tarea ~w planificada en ~w subtareas", [Ciclo, IdTarea, Partes]),
     agregarHistorial(Plataforma2, Evento, PlataformaSalida).
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* RF10 asignarTarea */
+
+/* Funciones auxiliares */
+
+%Cabecera: dependenciaCumplida(Plataforma, Tarea)/2
+%Descripcion: verifica que la tarea no dependa de otra, o que la otra este completada
+%Dom: Plataforma (plataforma) X Tarea (tarea)
+%Rec: booleano
+%Estrategia: no aplica
+dependenciaCumplida(Plataforma, Tarea) :-
+    get_datos_tarea(Tarea, Datos),
+    ( Datos = resultado(IdDependencia)
+    -> buscarTarea(Plataforma, IdDependencia, Otra), % si no existe, falla
+       get_estado_tarea(Otra, completada)
+    ;  true
+    ).
+
+%Cabecera: tieneHerramienta(Nombre, Agente)/2
+%Descripcion: verifica que el agente tenga una herramienta con ese nombre
+%Dom: Nombre (string) X Agente (agente)
+%Rec: booleano
+%Estrategia: backtracking
+tieneHerramienta(Nombre, Agente) :-
+    get_herramientas_agente(Agente, Herramientas),
+    string_lower(Nombre, NombreMin), % string_lower = "texto en minuscula"
+    member(Herramienta, Herramientas),
+    get_nombre_herramienta(Herramienta, NombreH),
+    string_lower(NombreH, NombreHMin),
+    NombreHMin == NombreMin,
+    !. % basta con una
+
+%Cabecera: herramientaUtilizable(Tarea, Agente)/2
+%Descripcion: verifica que el agente tenga una herramienta utilizable para la tarea
+%Dom: Tarea (tarea) X Agente (agente)
+%Rec: booleano
+%Estrategia: no aplica
+herramientaUtilizable(Tarea, Agente) :-
+    get_rol_agente(Agente, RolAgente),
+    ( RolAgente == generico
+    -> get_herramientas_agente(Agente, Herramientas),
+       Herramientas \== []
+    ;  get_rol_tarea(Tarea, RolTarea),
+       RolAgente == RolTarea,
+       get_herramienta_tarea(Tarea, Nombre),
+       tieneHerramienta(Nombre, Agente)
+    ).
+
+%Cabecera: mejorAgente(Agente, Actual, Mejor)/3
+%Descripcion: entrega el de mas tokens, y a igual cantidad el de menor id
+%Dom: Agente (agente) X Actual (agente)
+%Rec: Mejor (agente)
+%Estrategia: no aplica
+mejorAgente(Agente, Actual, Mejor) :-
+    get_tokens_agente(Agente, Tokens1),
+    get_tokens_agente(Actual, Tokens2),
+    get_id_agente(Agente, Id1),
+    get_id_agente(Actual, Id2),
+    ( ( Tokens1 > Tokens2 ; Tokens1 =:= Tokens2, Id1 < Id2 )
+    -> Mejor = Agente
+    ;  Mejor = Actual
+    ).
+
+%Cabecera: elegirAgente(Plataforma, Tarea, Agente)/3
+%Descripcion: elige el agente que toma la tarea
+%Dom: Plataforma (plataforma) X Tarea (tarea)
+%Rec: Agente (agente)
+%Estrategia: orden superior
+elegirAgente(Plataforma, Tarea, Agente) :-
+    get_rol_tarea(Tarea, Rol),
+    agentesPorRol(Plataforma, Rol, Candidatos),
+    include(herramientaUtilizable(Tarea), Candidatos, Utiles), % include = "incluir": deja los que cumplen
+    include(delRol(Rol), Utiles, RolExacto),
+    ( RolExacto == [] -> Grupo = Utiles ; Grupo = RolExacto ),
+    Grupo = [Primero | Resto], % si no hay nadie, falla
+    foldl(mejorAgente, Resto, Primero, Agente). % foldl = "plegar": va quedandose con el mejor
+
+%Cabecera: asignarTarea(Plataforma, IdTarea, PlataformaSalida)/3
+%Descripcion: asigna una tarea pendiente al agente que la plataforma elige
+%Dom: Plataforma (plataforma) X IdTarea (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+asignarTarea(Plataforma, IdTarea, PlataformaSalida) :-
+    buscarTarea(Plataforma, IdTarea, Tarea), % si no existe, falla
+    get_estado_tarea(Tarea, pendiente),
+    dependenciaCumplida(Plataforma, Tarea),
+    elegirAgente(Plataforma, Tarea, Agente),
+    get_id_agente(Agente, IdAgente),
+    set_estado_tarea(Tarea, asignada, Tarea1),
+    set_agente_tarea(Tarea1, IdAgente, TareaNueva),
+    set_estado_agente(Agente, ocupado, AgenteNuevo),
+    get_cola_plataforma(Plataforma, Cola),
+    reemplazarTarea(Cola, TareaNueva, ColaNueva),
+    get_agentes_plataforma(Plataforma, Agentes),
+    reemplazarAgente(Agentes, AgenteNuevo, AgentesNuevos),
+    set_cola_plataforma(Plataforma, ColaNueva, Plataforma1),
+    set_agentes_plataforma(Plataforma1, AgentesNuevos, Plataforma2),
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    get_nombre_agente(Agente, NombreAgente),
+    format(string(Evento), "ciclo ~w: tarea ~w asignada a ~w", [Ciclo, IdTarea, NombreAgente]),
+    agregarHistorial(Plataforma2, Evento, PlataformaSalida).
+

@@ -14,7 +14,9 @@
     get_resultado_tarea/2,
     set_estado_tarea/3,
     set_agente_tarea/3,
-    set_resultado_tarea/3
+    set_resultado_tarea/3,
+    quitarTarea/3,
+    reemplazarTarea/3
     ]).
 :- use_module('Codigo-Base_21953264_LeytonPezo').
 
@@ -165,3 +167,30 @@ set_agente_tarea([Id, D, R, H, Da, C, P, E, _, Res], NuevoAgente,
 %Estrategia: no aplica
 set_resultado_tarea([Id, D, R, H, Da, C, P, E, A, _], NuevoResultado,
                     [Id, D, R, H, Da, C, P, E, A, NuevoResultado]).
+
+%Cabecera: quitarTarea(Cola, Id, ColaNueva)/3
+%Descripcion: saca de la lista la tarea con ese id
+%Dom: Cola (lista de tarea) X Id (int)
+%Rec: ColaNueva (lista de tarea)
+%Estrategia: recursion natural, el resultado se arma con lo que liga la llamada recursiva
+quitarTarea([], _, []).
+quitarTarea([Tarea | Resto], Id, ColaNueva) :-
+    get_id_tarea(Tarea, IdTarea),
+    ( IdTarea =:= Id
+    -> ColaNueva = Resto
+    ;  ColaNueva = [Tarea | RestoNuevo],
+       quitarTarea(Resto, Id, RestoNuevo)
+    ).
+
+
+%Cabecera: reemplazarTarea(Cola, Nueva, ColaNueva)/3
+%Descripcion: cambia la tarea que tiene el mismo id que Nueva
+%Dom: Cola (lista de tarea) X Nueva (tarea)
+%Rec: ColaNueva (lista de tarea)
+%Estrategia: recursion natural
+reemplazarTarea([], _, []).
+reemplazarTarea([Tarea | Resto], Nueva, [Salida | RestoNuevo]) :-
+    get_id_tarea(Tarea, Id),
+    get_id_tarea(Nueva, IdNueva),
+    ( Id =:= IdNueva -> Salida = Nueva ; Salida = Tarea ),
+    reemplazarTarea(Resto, Nueva, RestoNuevo).
