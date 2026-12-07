@@ -584,65 +584,65 @@ asignarTarea(Plataforma, IdTarea, PlataformaSalida) :-
 
 
 
+
+
+
+
+
+
 /* RF11 ejecutarTarea */
 
 /* Funciones auxiliares */
 
-%Cabecera: buscarHerramienta(Herramientas, Nombre, Herramienta)/3
-%Descripcion: busca la herramienta con ese nombre, sin distinguir mayusculas
-%Dom: Herramientas (lista de herramienta) X Nombre (string)
-%Rec: Herramienta (herramienta)
-%Estrategia: recursion natural
-buscarHerramienta([Herramienta | _], Nombre, Herramienta) :-
-    get_nombre_herramienta(Herramienta, NombreH),
-    string_lower(NombreH, Minuscula),
+%Cabecera: verificarNombreHerramienta(Nombre, Herramienta)/2
+%Descripcion: verifica que la herramienta tenga ese nombre, sin distinguir mayusculas
+%Dom: Nombre (string) X Herramienta (herramienta)
+%Rec: booleano
+%Estrategia: no aplica
+verificarNombreHerramienta(Nombre, Herramienta) :-
+    get_nombre_herramienta(Herramienta, NombreHerramienta),
+    string_lower(NombreHerramienta, Minuscula),
     string_lower(Nombre, Minuscula).
-buscarHerramienta([Herramienta | Resto], Nombre, Encontrada) :-
-    get_nombre_herramienta(Herramienta, NombreH),
-    string_lower(NombreH, Minuscula1),
-    string_lower(Nombre, Minuscula2),
-    Minuscula1 \== Minuscula2,
-    buscarHerramienta(Resto, Nombre, Encontrada).
 
-%Cabecera: herramientaAUsar(Agente, Tarea, Herramienta)/3
+%Cabecera: elegirHerramienta(Agente, Tarea, Herramienta)/3
 %Descripcion: elige la herramienta que el agente usa para la tarea
 %Dom: Agente (agente) X Tarea (tarea)
 %Rec: Herramienta (herramienta)
-%Estrategia: no aplica
-herramientaAUsar(Agente, _, Herramienta) :-
+%Estrategia: orden superior
+elegirHerramienta(Agente, _, Herramienta) :-
     get_rol_agente(Agente, generico),
     get_herramientas_agente(Agente, [Herramienta | _]). % el generico usa la primera
-herramientaAUsar(Agente, Tarea, Herramienta) :-
+elegirHerramienta(Agente, Tarea, Herramienta) :-
     get_rol_agente(Agente, Rol),
     Rol \== generico,
     get_herramientas_agente(Agente, Herramientas),
     get_herramienta_tarea(Tarea, Nombre),
-    buscarHerramienta(Herramientas, Nombre, Herramienta).
+    include(verificarNombreHerramienta(Nombre), Herramientas, [Herramienta | _]).
 
-%Cabecera: datosParaHerramienta(Plataforma, Tarea, Datos)/3
+%Cabecera: obtenerDatosEntrada(Plataforma, Tarea, Datos)/3
 %Descripcion: entrega los datos de la tarea, o el resultado de la tarea de la que depende
 %Dom: Plataforma (plataforma) X Tarea (tarea)
 %Rec: Datos (termino)
 %Estrategia: no aplica
-datosParaHerramienta(Plataforma, Tarea, Datos) :-
+obtenerDatosEntrada(Plataforma, Tarea, Datos) :-
     get_datos_tarea(Tarea, resultado(IdDependencia)),
-    buscarTarea(Plataforma, IdDependencia, Otra),
-    get_resultado_tarea(Otra, Datos).
-datosParaHerramienta(_, Tarea, Datos) :-
+    buscarTarea(Plataforma, IdDependencia, TareaDependencia),
+    get_resultado_tarea(TareaDependencia, Datos).
+obtenerDatosEntrada(_, Tarea, Datos) :-
     get_datos_tarea(Tarea, Datos),
     Datos \= resultado(_).
 
-%Cabecera: calcularCosto(Agente, Tarea, Herramienta, Costo)/4
+%Cabecera: calcularCostoEjecucion(Agente, Tarea, Herramienta, Costo)/4
 %Descripcion: costo de la herramienta mas complejidad mas largo de la memoria
 %Dom: Agente (agente) X Tarea (tarea) X Herramienta (herramienta)
 %Rec: Costo (int)
 %Estrategia: no aplica
-calcularCosto(Agente, Tarea, Herramienta, Costo) :-
-    get_costo_herramienta(Herramienta, CostoH),
+calcularCostoEjecucion(Agente, Tarea, Herramienta, Costo) :-
+    get_costo_herramienta(Herramienta, CostoHerramienta),
     get_complejidad_tarea(Tarea, Complejidad),
     get_memoria_agente(Agente, Memoria),
-    length(Memoria, Largo),
-    Costo is CostoH + Complejidad + Largo.
+    length(Memoria, LargoMemoria),
+    Costo is CostoHerramienta + Complejidad + LargoMemoria.
 
 %Cabecera: recortarMemoria(Memoria, N, MemoriaRecortada)/3
 %Descripcion: deja solo los primeros N ids de la memoria
@@ -656,13 +656,13 @@ recortarMemoria([Id | Resto], N, [Id | RestoRecortado]) :-
     N2 is N - 1,
     recortarMemoria(Resto, N2, RestoRecortado).
 
-%Cabecera: estadoTokens(Tokens, Estado)/2
+%Cabecera: calcularEstadoSegunTokens(Tokens, Estado)/2
 %Descripcion: agotado si no quedan tokens, disponible si quedan
 %Dom: Tokens (int)
 %Rec: Estado (atomo)
 %Estrategia: no aplica
-estadoTokens(0, agotado).
-estadoTokens(Tokens, disponible) :-
+calcularEstadoSegunTokens(0, agotado).
+calcularEstadoSegunTokens(Tokens, disponible) :-
     Tokens > 0.
 
 %Cabecera: gastarTokens(Agente, Costo, AgenteNuevo)/3
@@ -672,69 +672,62 @@ estadoTokens(Tokens, disponible) :-
 %Estrategia: no aplica
 gastarTokens(Agente, Costo, AgenteNuevo) :-
     get_tokens_agente(Agente, Tokens),
-    NuevosTokens is Tokens - Costo,
-    set_tokens_agente(Agente, NuevosTokens, Agente1),
-    estadoTokens(NuevosTokens, Estado),
+    TokensNuevos is Tokens - Costo,
+    set_tokens_agente(Agente, TokensNuevos, Agente1),
+    calcularEstadoSegunTokens(TokensNuevos, Estado),
     set_estado_agente(Agente1, Estado, AgenteNuevo).
 
-%Cabecera: calidadTarea(Plataforma, IdTarea, Q)/3
-%Descripcion: calidad de la ejecucion con el ciclo actual
-%Dom: Plataforma (plataforma) X IdTarea (int)
-%Rec: Q (int)
+%Cabecera: calcularNivelCalidad(Plataforma, IdTarea, Intento, Nivel)/4
+%Descripcion: dice si la calidad es baja o buena con el ciclo actual
+%Dom: Plataforma (plataforma) X IdTarea (int) X Intento (int)
+%Rec: Nivel (atomo)
 %Estrategia: no aplica
-calidadTarea(Plataforma, IdTarea, Q) :-
+calcularNivelCalidad(Plataforma, IdTarea, Intento, baja) :-
     get_seed_plataforma(Plataforma, Seed),
     get_ciclo_plataforma(Plataforma, Ciclo),
-    calidad(Seed, IdTarea, Ciclo, 1, Q).
+    calidad(Seed, IdTarea, Ciclo, Intento, Calidad),
+    umbralCalidad(Umbral),
+    Calidad < Umbral.
+calcularNivelCalidad(Plataforma, IdTarea, Intento, buena) :-
+    get_seed_plataforma(Plataforma, Seed),
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    calidad(Seed, IdTarea, Ciclo, Intento, Calidad),
+    umbralCalidad(Umbral),
+    Calidad >= Umbral.
 
-%Cabecera: actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Evento, PlataformaSalida)/5
-%Descripcion: pone la tarea y el agente nuevos en la plataforma y agrega el evento
-%Dom: Plataforma (plataforma) X TareaNueva (tarea) X AgenteNuevo (agente) X Evento (string)
+%Cabecera: actualizarPlataforma(Plataforma, Tarea, Agente, Texto, PlataformaSalida)/5
+%Descripcion: guarda la tarea y el agente nuevos y agrega el evento "ciclo N: Texto"
+%Dom: Plataforma (plataforma) X Tarea (tarea) X Agente (agente) X Texto (string)
 %Rec: PlataformaSalida (plataforma)
 %Estrategia: no aplica
-actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Evento, PlataformaSalida) :-
+actualizarPlataforma(Plataforma, Tarea, Agente, Texto, PlataformaSalida) :-
     get_cola_plataforma(Plataforma, Cola),
-    reemplazarTarea(Cola, TareaNueva, ColaNueva),
+    reemplazarTarea(Cola, Tarea, ColaNueva),
     get_agentes_plataforma(Plataforma, Agentes),
-    reemplazarAgente(Agentes, AgenteNuevo, AgentesNuevos),
+    reemplazarAgente(Agentes, Agente, AgentesNuevos),
     set_cola_plataforma(Plataforma, ColaNueva, Plataforma1),
     set_agentes_plataforma(Plataforma1, AgentesNuevos, Plataforma2),
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    format(string(Evento), "ciclo ~w: ~w", [Ciclo, Texto]),
     agregarHistorial(Plataforma2, Evento, PlataformaSalida).
 
-%Cabecera: tareaSinPresupuesto(Plataforma, Tarea, Agente, PlataformaSalida)/4
-%Descripcion: la tarea falla por falta de tokens y el agente queda agotado sin gastar
-%Dom: Plataforma (plataforma) X Tarea (tarea) X Agente (agente)
+%Cabecera: marcarTareaFallida(Plataforma, Tarea, Agente, Resultado, Texto, PlataformaSalida)/6
+%Descripcion: deja la tarea fallida con ese resultado y registra el evento
+%Dom: Plataforma (plataforma) X Tarea (tarea) X Agente (agente) X Resultado (string) X Texto (string)
 %Rec: PlataformaSalida (plataforma)
 %Estrategia: no aplica
-tareaSinPresupuesto(Plataforma, Tarea, Agente, PlataformaSalida) :-
+marcarTareaFallida(Plataforma, Tarea, Agente, Resultado, Texto, PlataformaSalida) :-
     set_estado_tarea(Tarea, fallida, Tarea1),
-    set_resultado_tarea(Tarea1, "sin presupuesto", TareaNueva),
-    set_estado_agente(Agente, agotado, AgenteNuevo),
-    get_id_tarea(Tarea, IdTarea),
-    get_ciclo_plataforma(Plataforma, Ciclo),
-    format(string(Evento), "ciclo ~w: tarea ~w fallida (sin presupuesto)", [Ciclo, IdTarea]),
-    actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Evento, PlataformaSalida).
+    set_resultado_tarea(Tarea1, Resultado, TareaNueva),
+    actualizarPlataforma(Plataforma, TareaNueva, Agente, Texto, PlataformaSalida).
 
-%Cabecera: tareaCalidadBaja(Plataforma, Tarea, AgenteNuevo, PlataformaSalida)/4
-%Descripcion: la tarea falla por calidad baja, el agente ya gasto los tokens
-%Dom: Plataforma (plataforma) X Tarea (tarea) X AgenteNuevo (agente)
+%Cabecera: marcarTareaCompletada(Plataforma, Tarea, Agente, Herramienta, Formato, PlataformaSalida)/6
+%Descripcion: completa la tarea, la guarda en la memoria del agente y registra el evento
+%Dom: Plataforma (plataforma) X Tarea (tarea) X Agente (agente) X Herramienta (herramienta) X Formato (string)
 %Rec: PlataformaSalida (plataforma)
 %Estrategia: no aplica
-tareaCalidadBaja(Plataforma, Tarea, AgenteNuevo, PlataformaSalida) :-
-    set_estado_tarea(Tarea, fallida, Tarea1),
-    set_resultado_tarea(Tarea1, "resultado insatisfactorio", TareaNueva),
-    get_id_tarea(Tarea, IdTarea),
-    get_ciclo_plataforma(Plataforma, Ciclo),
-    format(string(Evento), "ciclo ~w: tarea ~w fallida (resultado insatisfactorio)", [Ciclo, IdTarea]),
-    actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Evento, PlataformaSalida).
-
-%Cabecera: tareaValida(Plataforma, Tarea, Agente, Herramienta, PlataformaSalida)/5
-%Descripcion: completa la tarea y la guarda en la memoria del agente
-%Dom: Plataforma (plataforma) X Tarea (tarea) X Agente (agente) X Herramienta (herramienta)
-%Rec: PlataformaSalida (plataforma)
-%Estrategia: no aplica
-tareaValida(Plataforma, Tarea, Agente, Herramienta, PlataformaSalida) :-
-    datosParaHerramienta(Plataforma, Tarea, Datos),
+marcarTareaCompletada(Plataforma, Tarea, Agente, Herramienta, Formato, PlataformaSalida) :-
+    obtenerDatosEntrada(Plataforma, Tarea, Datos),
     get_predicado_herramienta(Herramienta, Predicado),
     call(Predicado, Datos, Resultado),
     set_estado_tarea(Tarea, completada, Tarea1),
@@ -744,38 +737,42 @@ tareaValida(Plataforma, Tarea, Agente, Herramienta, PlataformaSalida) :-
     get_ventana_agente(Agente, Ventana),
     recortarMemoria([IdTarea | Memoria], Ventana, MemoriaNueva),
     set_memoria_agente(Agente, MemoriaNueva, AgenteNuevo),
-    get_ciclo_plataforma(Plataforma, Ciclo),
-    get_nombre_agente(Agente, Nombre),
-    format(string(Evento), "ciclo ~w: tarea ~w completada por ~w", [Ciclo, IdTarea, Nombre]),
-    actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Evento, PlataformaSalida).
+    get_nombre_agente(Agente, NombreAgente),
+    format(string(Texto), Formato, [IdTarea, NombreAgente]), % el formato lleva ~w para el id y el nombre
+    actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Texto, PlataformaSalida).
 
-%Cabecera: ejecutarSegun(Plataforma, Tarea, Agente, Herramienta, Costo, PlataformaSalida)/6
-%Descripcion: ejecuta la tarea segun los tokens y la calidad
-%Dom: Plataforma (plataforma) X Tarea (tarea) X Agente (agente) X Herramienta (herramienta) X Costo (int)
+%Cabecera: evaluarSituacion(Plataforma, IdTarea, Agente, Costo, Situacion)/5
+%Descripcion: dice si queda sin presupuesto, con calidad baja o con calidad buena
+%Dom: Plataforma (plataforma) X IdTarea (int) X Agente (agente) X Costo (int)
+%Rec: Situacion (atomo)
+%Estrategia: no aplica
+evaluarSituacion(_, _, Agente, Costo, sinPresupuesto) :-
+    get_tokens_agente(Agente, Tokens),
+    Tokens < Costo.
+evaluarSituacion(Plataforma, IdTarea, Agente, Costo, Nivel) :-
+    get_tokens_agente(Agente, Tokens),
+    Tokens >= Costo,
+    calcularNivelCalidad(Plataforma, IdTarea, 1, Nivel).
+
+%Cabecera: ejecutarSegunSituacion(Situacion, Plataforma, Tarea, Agente, Herramienta, Costo, PlataformaSalida)/7
+%Descripcion: ejecuta la tarea segun la situacion
+%Dom: Situacion (atomo) X Plataforma (plataforma) X Tarea (tarea) X Agente (agente) X Herramienta (herramienta) X Costo (int)
 %Rec: PlataformaSalida (plataforma)
 %Estrategia: no aplica
-ejecutarSegun(Plataforma, Tarea, Agente, _, Costo, PlataformaSalida) :-
-    get_tokens_agente(Agente, Tokens),
-    Tokens < Costo, % sin presupuesto
-    tareaSinPresupuesto(Plataforma, Tarea, Agente, PlataformaSalida).
-ejecutarSegun(Plataforma, Tarea, Agente, _, Costo, PlataformaSalida) :-
-    get_tokens_agente(Agente, Tokens),
-    Tokens >= Costo,
+ejecutarSegunSituacion(sinPresupuesto, Plataforma, Tarea, Agente, _, _, PlataformaSalida) :-
+    set_estado_agente(Agente, agotado, AgenteNuevo), % no gasta tokens
     get_id_tarea(Tarea, IdTarea),
-    calidadTarea(Plataforma, IdTarea, Q),
-    umbralCalidad(Umbral),
-    Q < Umbral, % calidad baja
+    format(string(Texto), "tarea ~w fallida (sin presupuesto)", [IdTarea]),
+    marcarTareaFallida(Plataforma, Tarea, AgenteNuevo, "sin presupuesto", Texto, PlataformaSalida).
+ejecutarSegunSituacion(baja, Plataforma, Tarea, Agente, _, Costo, PlataformaSalida) :-
     gastarTokens(Agente, Costo, AgenteNuevo),
-    tareaCalidadBaja(Plataforma, Tarea, AgenteNuevo, PlataformaSalida).
-ejecutarSegun(Plataforma, Tarea, Agente, Herramienta, Costo, PlataformaSalida) :-
-    get_tokens_agente(Agente, Tokens),
-    Tokens >= Costo,
     get_id_tarea(Tarea, IdTarea),
-    calidadTarea(Plataforma, IdTarea, Q),
-    umbralCalidad(Umbral),
-    Q >= Umbral, % caso valido
+    format(string(Texto), "tarea ~w fallida (resultado insatisfactorio)", [IdTarea]),
+    marcarTareaFallida(Plataforma, Tarea, AgenteNuevo, "resultado insatisfactorio", Texto, PlataformaSalida).
+ejecutarSegunSituacion(buena, Plataforma, Tarea, Agente, Herramienta, Costo, PlataformaSalida) :-
     gastarTokens(Agente, Costo, AgenteNuevo),
-    tareaValida(Plataforma, Tarea, AgenteNuevo, Herramienta, PlataformaSalida).
+    marcarTareaCompletada(Plataforma, Tarea, AgenteNuevo, Herramienta,
+                          "tarea ~w completada por ~w", PlataformaSalida).
 
 %Cabecera: ejecutarTarea(Plataforma, IdTarea, PlataformaSalida)/3
 %Descripcion: ejecuta una tarea asignada, que queda completada o fallida
@@ -788,6 +785,60 @@ ejecutarTarea(Plataforma, IdTarea, PlataformaSalida) :-
     get_agente_tarea(Tarea, IdAgente),
     get_agentes_plataforma(Plataforma, Agentes),
     buscarAgente(Agentes, IdAgente, Agente),
-    herramientaAUsar(Agente, Tarea, Herramienta),
-    calcularCosto(Agente, Tarea, Herramienta, Costo),
-    ejecutarSegun(Plataforma, Tarea, Agente, Herramienta, Costo, PlataformaSalida).
+    elegirHerramienta(Agente, Tarea, Herramienta),
+    calcularCostoEjecucion(Agente, Tarea, Herramienta, Costo),
+    evaluarSituacion(Plataforma, IdTarea, Agente, Costo, Situacion),
+    ejecutarSegunSituacion(Situacion, Plataforma, Tarea, Agente, Herramienta, Costo, PlataformaSalida).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* RF12 reflexionarTarea */
+
+/* Funciones auxiliares */
+
+%Cabecera: reflexionarSegunNivel(Nivel, Plataforma, Tarea, Agente, Herramienta, PlataformaSalida)/6
+%Descripcion: la tarea queda fallida o completada segun la calidad de la reflexion
+%Dom: Nivel (atomo) X Plataforma (plataforma) X Tarea (tarea) X Agente (agente) X Herramienta (herramienta)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+reflexionarSegunNivel(baja, Plataforma, Tarea, Agente, _, PlataformaSalida) :-
+    get_id_tarea(Tarea, IdTarea),
+    get_nombre_agente(Agente, NombreAgente),
+    format(string(Texto), "tarea ~w reflexionada por ~w: fallida", [IdTarea, NombreAgente]),
+    marcarTareaFallida(Plataforma, Tarea, Agente, "resultado insatisfactorio tras reflexionar", Texto, PlataformaSalida).
+reflexionarSegunNivel(buena, Plataforma, Tarea, Agente, Herramienta, PlataformaSalida) :-
+    marcarTareaCompletada(Plataforma, Tarea, Agente, Herramienta,
+                          "tarea ~w reflexionada por ~w: completada", PlataformaSalida).
+
+%Cabecera: reflexionarTarea(Plataforma, IdTarea, PlataformaSalida)/3
+%Descripcion: el agente reintenta una tarea que fallo por calidad y paga de nuevo
+%Dom: Plataforma (plataforma) X IdTarea (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+reflexionarTarea(Plataforma, IdTarea, PlataformaSalida) :-
+    buscarTarea(Plataforma, IdTarea, Tarea), % si no existe, falla
+    get_estado_tarea(Tarea, fallida),
+    get_resultado_tarea(Tarea, "resultado insatisfactorio"),
+    get_agente_tarea(Tarea, IdAgente),
+    get_agentes_plataforma(Plataforma, Agentes),
+    buscarAgente(Agentes, IdAgente, Agente),
+    agenteDisponible(Agente),
+    elegirHerramienta(Agente, Tarea, Herramienta),
+    calcularCostoEjecucion(Agente, Tarea, Herramienta, Costo),
+    get_tokens_agente(Agente, Tokens),
+    Tokens >= Costo, % si no le alcanza, falla
+    gastarTokens(Agente, Costo, AgenteNuevo),
+    calcularNivelCalidad(Plataforma, IdTarea, 2, Nivel),
+    reflexionarSegunNivel(Nivel, Plataforma, Tarea, AgenteNuevo, Herramienta, PlataformaSalida).
