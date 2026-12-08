@@ -842,3 +842,73 @@ reflexionarTarea(Plataforma, IdTarea, PlataformaSalida) :-
     gastarTokens(Agente, Costo, AgenteNuevo),
     calcularNivelCalidad(Plataforma, IdTarea, 2, Nivel),
     reflexionarSegunNivel(Nivel, Plataforma, Tarea, AgenteNuevo, Herramienta, PlataformaSalida).
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* RF13 delegarTarea */
+
+/* Funciones auxiliares */
+
+%Cabecera: verificarSubordinadoDirecto(Agente, IdSubordinado)/2
+%Descripcion: verifica que el id este en la lista de subordinados del agente
+%Dom: Agente (agente) X IdSubordinado (int)
+%Rec: booleano
+%Estrategia: no aplica
+verificarSubordinadoDirecto(Agente, IdSubordinado) :-
+    get_subordinados_agente(Agente, Subordinados),
+    member(IdSubordinado, Subordinados).
+
+%Cabecera: verificarSubordinadoApto(Tarea, Subordinado)/2
+%Descripcion: verifica que el subordinado este disponible y tenga herramienta utilizable
+%Dom: Tarea (tarea) X Subordinado (agente)
+%Rec: booleano
+%Estrategia: no aplica
+verificarSubordinadoApto(Tarea, Subordinado) :-
+    agenteDisponible(Subordinado),
+    herramientaUtilizable(Tarea, Subordinado).
+
+%Cabecera: actualizarSubordinado(Plataforma, Subordinado, PlataformaSalida)/3
+%Descripcion: pone al subordinado ocupado en la lista de agentes
+%Dom: Plataforma (plataforma) X Subordinado (agente)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+actualizarSubordinado(Plataforma, Subordinado, PlataformaSalida) :-
+    set_estado_agente(Subordinado, ocupado, SubordinadoNuevo),
+    get_agentes_plataforma(Plataforma, Agentes),
+    reemplazarAgente(Agentes, SubordinadoNuevo, AgentesNuevos),
+    set_agentes_plataforma(Plataforma, AgentesNuevos, PlataformaSalida).
+
+%Cabecera: delegarTarea(Plataforma, IdTarea, IdSubordinado, PlataformaSalida)/4
+%Descripcion: el agente asignado entrega la tarea a uno de sus subordinados
+%Dom: Plataforma (plataforma) X IdTarea (int) X IdSubordinado (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+delegarTarea(Plataforma, IdTarea, IdSubordinado, PlataformaSalida) :-
+    buscarTarea(Plataforma, IdTarea, Tarea), % si no existe, falla
+    get_estado_tarea(Tarea, asignada),
+    get_agente_tarea(Tarea, IdAgente),
+    get_agentes_plataforma(Plataforma, Agentes),
+    buscarAgente(Agentes, IdAgente, Agente),
+    buscarAgente(Agentes, IdSubordinado, Subordinado),
+    verificarSubordinadoDirecto(Agente, IdSubordinado),
+    verificarSubordinadoApto(Tarea, Subordinado),
+    costoDelegacion(Costo),
+    get_tokens_agente(Agente, Tokens),
+    Tokens >= Costo, % si no le alcanza, falla
+    gastarTokens(Agente, Costo, AgenteNuevo), % queda disponible o agotado
+    set_agente_tarea(Tarea, IdSubordinado, TareaNueva),
+    get_nombre_agente(Agente, NombreAgente),
+    get_nombre_agente(Subordinado, NombreSubordinado),
+    format(string(Texto), "tarea ~w delegada de ~w a ~w", [IdTarea, NombreAgente, NombreSubordinado]),
+    actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Texto, Plataforma1),
+    actualizarSubordinado(Plataforma1, Subordinado, PlataformaSalida).
