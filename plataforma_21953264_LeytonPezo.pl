@@ -1,3 +1,4 @@
+:-encoding(utf8).
 :- module('plataforma_21953264_LeytonPezo',
     [
     plataforma/5,
@@ -912,3 +913,162 @@ delegarTarea(Plataforma, IdTarea, IdSubordinado, PlataformaSalida) :-
     format(string(Texto), "tarea ~w delegada de ~w a ~w", [IdTarea, NombreAgente, NombreSubordinado]),
     actualizarPlataforma(Plataforma, TareaNueva, AgenteNuevo, Texto, Plataforma1),
     actualizarSubordinado(Plataforma1, Subordinado, PlataformaSalida).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+
+
+/* RF14 ejecutarCiclo */
+
+/* Funciones auxiliares */
+
+%Cabecera: obtenerIdsCola(Plataforma, Ids)/2
+%Descripcion: entrega los ids de todas las tareas de la cola, en su orden
+%Dom: Plataforma (plataforma)
+%Rec: Ids (lista de int)
+%Estrategia: recursion natural
+obtenerIdsCola(Plataforma, Ids) :-
+    get_cola_plataforma(Plataforma, Cola),
+    obtenerIds(Cola, Ids).
+
+%Cabecera: obtenerIds(Tareas, Ids)/2
+%Descripcion: entrega los ids de una lista de tareas
+%Dom: Tareas (lista de tarea)
+%Rec: Ids (lista de int)
+%Estrategia: recursion natural
+obtenerIds([], []).
+obtenerIds([Tarea | Resto], [Id | IdsResto]) :-
+    get_id_tarea(Tarea, Id),
+    obtenerIds(Resto, IdsResto).
+
+%Cabecera: obtenerIdsAsignadas(Plataforma, Ids)/2
+%Descripcion: entrega los ids de las tareas asignadas, en el orden de la cola
+%Dom: Plataforma (plataforma)
+%Rec: Ids (lista de int)
+%Estrategia: recursion natural
+obtenerIdsAsignadas(Plataforma, Ids) :-
+    get_cola_plataforma(Plataforma, Cola),
+    filtrarAsignadas(Cola, Ids).
+
+%Cabecera: filtrarAsignadas(Tareas, Ids)/2
+%Descripcion: deja solo los ids de las tareas que estan asignadas
+%Dom: Tareas (lista de tarea)
+%Rec: Ids (lista de int)
+%Estrategia: recursion natural
+filtrarAsignadas([], []).
+filtrarAsignadas([Tarea | Resto], [Id | IdsResto]) :-
+    get_estado_tarea(Tarea, asignada),
+    get_id_tarea(Tarea, Id),
+    filtrarAsignadas(Resto, IdsResto).
+filtrarAsignadas([Tarea | Resto], Ids) :-
+    get_estado_tarea(Tarea, Estado),
+    Estado \== asignada,
+    filtrarAsignadas(Resto, Ids).
+
+%Cabecera: intentarPaso(Paso, Plataforma, IdTarea, PlataformaSalida)/4
+%Descripcion: aplica el paso a la tarea, y si falla deja la plataforma igual
+%Dom: Paso (nombre de predicado de aridad 3) X Plataforma (plataforma) X IdTarea (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+intentarPaso(Paso, Plataforma, IdTarea, PlataformaSalida) :-
+    (   call(Paso, Plataforma, IdTarea, PlataformaNueva)
+    ->  PlataformaSalida = PlataformaNueva
+    ;   PlataformaSalida = Plataforma
+    ).
+
+%Cabecera: aplicarPaso(Paso, Plataforma, Ids, PlataformaSalida)/4
+%Descripcion: aplica el paso a cada id, cada tarea sobre la plataforma que dejo la anterior
+%Dom: Paso (nombre de predicado de aridad 3) X Plataforma (plataforma) X Ids (lista de int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: recursion de cola, la plataforma va en el acumulador
+aplicarPaso(_, Plataforma, [], Plataforma).
+aplicarPaso(Paso, Plataforma, [IdTarea | Resto], PlataformaSalida) :-
+    intentarPaso(Paso, Plataforma, IdTarea, PlataformaNueva),
+    aplicarPaso(Paso, PlataformaNueva, Resto, PlataformaSalida).
+
+%Cabecera: planificarSiEsPesada(Plataforma, IdTarea, PlataformaSalida)/3
+%Descripcion: planifica la tarea si su complejidad supera la maxima
+%Dom: Plataforma (plataforma) X IdTarea (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+planificarSiEsPesada(Plataforma, IdTarea, PlataformaSalida) :-
+    buscarTarea(Plataforma, IdTarea, Tarea),
+    get_complejidad_tarea(Tarea, Complejidad),
+    complejidadMaxima(Maxima),
+    Complejidad > Maxima,
+    Partes is (Complejidad + Maxima - 1) // Maxima, % redondea hacia arriba
+    planificarTarea(Plataforma, IdTarea, Partes, PlataformaSalida).
+
+%Cabecera: crearTareaEscalada(Tarea, TareaNueva)/2
+%Descripcion: crea la tarea pendiente, con prioridad 1, sin agente y sin resultado
+%Dom: Tarea (tarea)
+%Rec: TareaNueva (tarea)
+%Estrategia: no aplica
+crearTareaEscalada(Tarea, TareaNueva) :-
+    get_id_tarea(Tarea, Id),
+    get_descripcion_tarea(Tarea, Descripcion),
+    get_rol_tarea(Tarea, Rol),
+    get_herramienta_tarea(Tarea, Herramienta),
+    get_datos_tarea(Tarea, Datos),
+    get_complejidad_tarea(Tarea, Complejidad),
+    tarea(Id, Descripcion, Rol, Herramienta, Datos, Complejidad, 1, TareaNueva).
+
+%Cabecera: escalarTarea(Plataforma, IdTarea, PlataformaSalida)/3
+%Descripcion: si la tarea sigue fallida y su agente tiene supervisor, vuelve a la cola
+%Dom: Plataforma (plataforma) X IdTarea (int)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+escalarTarea(Plataforma, IdTarea, PlataformaSalida) :-
+    buscarTarea(Plataforma, IdTarea, Tarea),
+    get_estado_tarea(Tarea, fallida),
+    get_agente_tarea(Tarea, IdAgente),
+    get_agentes_plataforma(Plataforma, Agentes),
+    buscarAgente(Agentes, IdAgente, Agente),
+    get_supervisor_agente(Agente, Supervisor),
+    Supervisor \== [], % sin supervisor queda fallida
+    crearTareaEscalada(Tarea, TareaNueva),
+    get_cola_plataforma(Plataforma, Cola),
+    quitarTarea(Cola, IdTarea, ColaSinTarea),
+    set_cola_plataforma(Plataforma, ColaSinTarea, Plataforma1),
+    encolarTarea(Plataforma1, TareaNueva, Plataforma2),
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    get_nombre_agente(Agente, NombreAgente),
+    format(string(Evento), "ciclo ~w: tarea ~w escalada por ~w", [Ciclo, IdTarea, NombreAgente]),
+    agregarHistorial(Plataforma2, Evento, PlataformaSalida).
+
+%Cabecera: ejecutarCiclo(Plataforma, PlataformaSalida)/2
+%Descripcion: ejecuta un ciclo: planifica, asigna, ejecuta, reflexiona y escala
+%Dom: Plataforma (plataforma)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: no aplica
+ejecutarCiclo(Plataforma, PlataformaSalida) :-
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    get_maxciclos_plataforma(Plataforma, Maximo),
+    Ciclo < Maximo, % si ya llego al maximo, falla
+    CicloNuevo is Ciclo + 1,
+    set_ciclo_plataforma(Plataforma, CicloNuevo, Plataforma1),
+    obtenerIdsCola(Plataforma1, IdsPlanificar),
+    aplicarPaso(planificarSiEsPesada, Plataforma1, IdsPlanificar, Plataforma2),
+    obtenerIdsCola(Plataforma2, IdsAsignar),
+    aplicarPaso(asignarTarea, Plataforma2, IdsAsignar, Plataforma3),
+    obtenerIdsAsignadas(Plataforma3, IdsCiclo), % las tareas del ciclo
+    aplicarPaso(ejecutarTarea, Plataforma3, IdsCiclo, Plataforma4),
+    aplicarPaso(reflexionarTarea, Plataforma4, IdsCiclo, Plataforma5),
+    aplicarPaso(escalarTarea, Plataforma5, IdsCiclo, PlataformaSalida).
+
+
+
+
+
