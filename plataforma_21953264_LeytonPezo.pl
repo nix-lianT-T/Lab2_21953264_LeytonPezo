@@ -291,6 +291,8 @@ vincularAgentes(Plataforma, IdSupervisor, IdSubordinado, PlataformaSalida) :-
 
 
 
+
+
 /* RF07 encolarTarea */
 
 /* Funciones auxiliares */
@@ -1067,6 +1069,70 @@ ejecutarCiclo(Plataforma, PlataformaSalida) :-
     aplicarPaso(ejecutarTarea, Plataforma3, IdsCiclo, Plataforma4),
     aplicarPaso(reflexionarTarea, Plataforma4, IdsCiclo, Plataforma5),
     aplicarPaso(escalarTarea, Plataforma5, IdsCiclo, PlataformaSalida).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* RF15 ejecutarPlataforma */
+
+/* Funciones auxiliares */
+
+%Cabecera: hayTrabajo(Tareas)/1
+%Descripcion: verifica que quede alguna tarea pendiente o asignada
+%Dom: Tareas (lista de tarea)
+%Rec: booleano
+%Estrategia: recursion de cola
+hayTrabajo([Tarea | _]) :-
+    get_estado_tarea(Tarea, Estado),
+    member(Estado, [pendiente, asignada]).
+hayTrabajo([Tarea | Resto]) :-
+    get_estado_tarea(Tarea, Estado),
+    \+ member(Estado, [pendiente, asignada]),
+    hayTrabajo(Resto).
+
+%Cabecera: ejecutarPlataforma(Plataforma, PlataformaSalida)/2
+%Descripcion: ejecuta ciclos hasta que no quede trabajo o se llegue al maximo
+%Dom: Plataforma (plataforma)
+%Rec: PlataformaSalida (plataforma)
+%Estrategia: recursion de cola, la plataforma pasa de un ciclo al siguiente
+ejecutarPlataforma(Plataforma, PlataformaSalida) :-
+    get_cola_plataforma(Plataforma, Cola),
+    \+ hayTrabajo(Cola), % se revisa primero la cola
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    format(string(Evento), "fin: cola vacía en el ciclo ~w", [Ciclo]),
+    agregarHistorial(Plataforma, Evento, PlataformaSalida).
+ejecutarPlataforma(Plataforma, PlataformaSalida) :-
+    get_cola_plataforma(Plataforma, Cola),
+    hayTrabajo(Cola),
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    get_maxciclos_plataforma(Plataforma, Ciclo),
+    agregarHistorial(Plataforma, "fin: máximo de ciclos alcanzado", PlataformaSalida).
+ejecutarPlataforma(Plataforma, PlataformaSalida) :-
+    get_cola_plataforma(Plataforma, Cola),
+    hayTrabajo(Cola),
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    get_maxciclos_plataforma(Plataforma, Maximo),
+    Ciclo < Maximo,
+    ejecutarCiclo(Plataforma, PlataformaNueva),
+    ejecutarPlataforma(PlataformaNueva, PlataformaSalida).
+
+
+
+
+
 
 
 
