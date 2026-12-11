@@ -1138,3 +1138,51 @@ ejecutarPlataforma(Plataforma, PlataformaSalida) :-
 
 
 
+
+
+
+
+
+/* RF16 consultarTarea */
+
+/* Funciones auxiliares */
+
+%Cabecera: obtenerResultadoVisible(ResultadoTarea, Resultado)/2
+%Descripcion: entrega "sin resultado" si la tarea no tiene resultado
+%Dom: ResultadoTarea (termino)
+%Rec: Resultado (termino)
+%Estrategia: no aplica
+obtenerResultadoVisible([], "sin resultado").
+obtenerResultadoVisible(ResultadoTarea, ResultadoTarea) :-
+    ResultadoTarea \== [].
+
+%Cabecera: consultarTarea(Plataforma, IdTarea, Estado, Resultado)/4
+%Descripcion: relaciona cada tarea de la cola con su id, estado y resultado
+%Dom: Plataforma (plataforma) X IdTarea (int) X Estado (atomo) X Resultado (termino)
+%Rec: Estado (atomo) X Resultado (termino)
+%Estrategia: backtracking
+consultarTarea(Plataforma, IdTarea, Estado, Resultado) :-
+    get_cola_plataforma(Plataforma, Cola),
+    member(Tarea, Cola), % cada solucion es una tarea de la cola
+    get_id_tarea(Tarea, IdTarea),
+    get_estado_tarea(Tarea, Estado),
+    get_resultado_tarea(Tarea, ResultadoTarea),
+    obtenerResultadoVisible(ResultadoTarea, Resultado).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
