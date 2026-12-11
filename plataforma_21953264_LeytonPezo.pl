@@ -1186,3 +1186,147 @@ consultarTarea(Plataforma, IdTarea, Estado, Resultado) :-
 
 
 
+/* RF17 imprimirPlataforma */
+
+/* Funciones auxiliares */
+
+%Cabecera: obtenerTextoSupervisor(Supervisor, Texto)/2
+%Descripcion: entrega "ninguno" si el agente no tiene supervisor
+%Dom: Supervisor (int o [])
+%Rec: Texto (termino)
+%Estrategia: no aplica
+obtenerTextoSupervisor([], "ninguno").
+obtenerTextoSupervisor(Supervisor, Supervisor) :-
+    Supervisor \== [].
+
+%Cabecera: obtenerTextoAgente(Agente, Texto)/2
+%Descripcion: arma el texto de un agente
+%Dom: Agente (agente)
+%Rec: Texto (string)
+%Estrategia: no aplica
+obtenerTextoAgente(Agente, Texto) :-
+    get_nombre_agente(Agente, Nombre),
+    get_rol_agente(Agente, Rol),
+    get_estado_agente(Agente, Estado),
+    get_tokens_agente(Agente, Tokens),
+    get_tokens_iniciales_agente(Agente, TokensIniciales),
+    get_ventana_agente(Agente, Ventana),
+    get_supervisor_agente(Agente, Supervisor),
+    obtenerTextoSupervisor(Supervisor, TextoSupervisor),
+    get_subordinados_agente(Agente, Subordinados),
+    get_memoria_agente(Agente, Memoria),
+    format(string(Texto),
+           "Agente: ~w~n  -rol: ~w~n  -estado: ~w~n  -tokens: ~w/~w~n  -ventana: ~w~n  -supervisor: ~w~n  -subordinados: ~w~n  -memoria: ~w~n~n",
+           [Nombre, Rol, Estado, Tokens, TokensIniciales, Ventana, TextoSupervisor, Subordinados, Memoria]).
+
+%Cabecera: obtenerTextoAgenteTarea(Agente, Texto)/2
+%Descripcion: entrega "ninguno" si la tarea no tiene agente
+%Dom: Agente (int o [])
+%Rec: Texto (termino)
+%Estrategia: no aplica
+obtenerTextoAgenteTarea([], "ninguno").
+obtenerTextoAgenteTarea(Agente, Agente) :-
+    Agente \== [].
+
+%Cabecera: obtenerTextoTarea(Tarea, Texto)/2
+%Descripcion: arma el texto de una tarea
+%Dom: Tarea (tarea)
+%Rec: Texto (string)
+%Estrategia: no aplica
+obtenerTextoTarea(Tarea, Texto) :-
+    get_id_tarea(Tarea, Id),
+    get_descripcion_tarea(Tarea, Descripcion),
+    get_rol_tarea(Tarea, Rol),
+    get_herramienta_tarea(Tarea, Herramienta),
+    get_prioridad_tarea(Tarea, Prioridad),
+    get_complejidad_tarea(Tarea, Complejidad),
+    get_estado_tarea(Tarea, Estado),
+    get_agente_tarea(Tarea, Agente),
+    obtenerTextoAgenteTarea(Agente, TextoAgente),
+    get_resultado_tarea(Tarea, Resultado),
+    obtenerResultadoVisible(Resultado, TextoResultado),
+    format(string(Texto),
+           "Tarea: ~w~n  -descripcion: ~w~n  -rol: ~w~n  -herramienta: ~w~n  -prioridad: ~w~n  -complejidad: ~w~n  -estado: ~w~n  -agente: ~w~n  -resultado: ~w~n~n",
+           [Id, Descripcion, Rol, Herramienta, Prioridad, Complejidad, Estado, TextoAgente, TextoResultado]).
+
+%Cabecera: obtenerTextoAgentes(Agentes, TextoAcum, Texto)/3
+%Descripcion: arma el texto de todos los agentes
+%Dom: Agentes (lista de agente) X TextoAcum (string)
+%Rec: Texto (string)
+%Estrategia: recursion de cola, el texto va en el acumulador
+obtenerTextoAgentes([], Texto, Texto).
+obtenerTextoAgentes([Agente | Resto], TextoAcum, Texto) :-
+    obtenerTextoAgente(Agente, TextoAgente),
+    string_concat(TextoAcum, TextoAgente, TextoNuevo),
+    obtenerTextoAgentes(Resto, TextoNuevo, Texto).
+
+%Cabecera: obtenerTextoTareas(Tareas, TextoAcum, Texto)/3
+%Descripcion: arma el texto de todas las tareas
+%Dom: Tareas (lista de tarea) X TextoAcum (string)
+%Rec: Texto (string)
+%Estrategia: recursion de cola, el texto va en el acumulador
+obtenerTextoTareas([], Texto, Texto).
+obtenerTextoTareas([Tarea | Resto], TextoAcum, Texto) :-
+    obtenerTextoTarea(Tarea, TextoTarea),
+    string_concat(TextoAcum, TextoTarea, TextoNuevo),
+    obtenerTextoTareas(Resto, TextoNuevo, Texto).
+
+%Cabecera: obtenerTextoHistorial(Historial, TextoAcum, Texto)/3
+%Descripcion: arma el texto del historial, un evento por linea
+%Dom: Historial (lista de string) X TextoAcum (string)
+%Rec: Texto (string)
+%Estrategia: recursion de cola, el texto va en el acumulador
+obtenerTextoHistorial([], Texto, Texto).
+obtenerTextoHistorial([Evento | Resto], TextoAcum, Texto) :-
+    format(string(Linea), "~w~n", [Evento]), % ~w para que no lleve comillas
+    string_concat(TextoAcum, Linea, TextoNuevo),
+    obtenerTextoHistorial(Resto, TextoNuevo, Texto).
+
+%Cabecera: sumarGastoAgente(Agente, TotalAcum, TotalNuevo)/3
+%Descripcion: suma lo que gasto el agente al total
+%Dom: Agente (agente) X TotalAcum (int)
+%Rec: TotalNuevo (int)
+%Estrategia: no aplica
+sumarGastoAgente(Agente, TotalAcum, TotalNuevo) :-
+    get_tokens_iniciales_agente(Agente, TokensIniciales),
+    get_tokens_agente(Agente, Tokens),
+    TotalNuevo is TotalAcum + TokensIniciales - Tokens.
+
+%Cabecera: calcularTokensGastados(Agentes, Total)/2
+%Descripcion: suma los tokens gastados por todos los agentes
+%Dom: Agentes (lista de agente)
+%Rec: Total (int)
+%Estrategia: orden superior
+calcularTokensGastados(Agentes, Total) :-
+    foldl(sumarGastoAgente, Agentes, 0, Total).
+
+%Cabecera: imprimirPlataforma(Plataforma, String)/2
+%Descripcion: arma un string de varias lineas que muestra la plataforma
+%Dom: Plataforma (plataforma)
+%Rec: String (string)
+%Estrategia: no aplica
+imprimirPlataforma(Plataforma, String) :-
+    get_ciclo_plataforma(Plataforma, Ciclo),
+    get_maxciclos_plataforma(Plataforma, Maximo),
+    get_agentes_plataforma(Plataforma, Agentes),
+    get_cola_plataforma(Plataforma, Cola),
+    get_historial_plataforma(Plataforma, Historial),
+    obtenerTextoAgentes(Agentes, "", TextoAgentes),
+    obtenerTextoTareas(Cola, "", TextoTareas),
+    obtenerTextoHistorial(Historial, "", TextoHistorial),
+    calcularTokensGastados(Agentes, Gastados),
+    format(string(String),
+           "--- PLATAFORMA ---~nCiclo: ~w de ~w~n~n--- AGENTES ---~n~w~n--- TAREAS ---~n~w~nTokens gastados: ~w~n~n--- HISTORIAL ---~n~w",
+           [Ciclo, Maximo, TextoAgentes, TextoTareas, Gastados, TextoHistorial]).
+
+
+
+
+
+
+
+
+
+
+
+
